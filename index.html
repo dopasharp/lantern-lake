@@ -465,7 +465,7 @@ function stepOar(o,dt){const p=o.p,d=o.d,vr=renderer.xr.isPresenting,G=o.g;let k
   bv.x+=fx*c+fz*n;bv.z+=-fx*n+fz*c;bw+=(B.z*fx-B.x*fz)*(vr?1.5:.8);
   if(o.spl<0&&sp>.35){o.spl=.28;const w=boat.localToWorld(V3(B.x,0,B.z));ripple(w.x,w.z,true);hiss(560+R()*300,.12,.55);if(o.by?.c)buzz(o.by,.35,60)}}
 function newMine(){if(!renderer.xr.isPresenting){look.yaw=Math.round(look.yaw/TAU)*TAU;look.pitch=-.05}mine=new Lantern(MY_PAPER);mine.ph=0;mine.lit=.16;mine.inflate(0);mine.o.scale.setScalar(.01);mine.o.position.copy(HOME);mine.lift=0;mine.grip=glow(0xffc060,.5,.5);mine.grip.position.y=-.52;mine.o.add(mine.grip);rig.add(mine.o);mine.flame.material.opacity=0;mine.halo.material.opacity=0;setStage('write')}
-const HINT={write:'손가락이나 마우스로 풍등에 소원을 써요. 다 쓰면 아래 불빛을 잡고 위로 밀어 올려요',free:'노를 잡고 아래로 끌면 앞으로, 위로 밀면 뒤로 가요. 한쪽만 저으면 배가 돌아요',more:'앞의 풍등 더미를 누르면 하나 더 띄울 수 있어요'};
+const HINT={write:'손가락이나 마우스로 풍등에 소원을 써요. 다 쓰면 아래 불빛을 잡고 위로 밀어 올려요',free:'배 가운데를 아래로 끌면 두 노를 한 번에 저어요. 위로 밀면 뒤로, 노 하나만 끌면 방향이 바뀌어요',more:'앞의 풍등 더미를 누르면 하나 더 띄울 수 있어요'};
 let hintT=0;function setStage(s){stage=s;const vr=renderer.xr.isPresenting;layout();$('hint').textContent=HINT[s]||'';$('hint').hidden=vr;$('hint').style.opacity=1;hintT=s==='free'?22:0;
   if(s==='free'){board.position.set(.62,1.62,-1.25);board.rotation.set(0,-.42,0)}else{board.position.set(0,2.06,-1.35);board.rotation.set(.12,0,0)}
   if(s==='free')sign('양손에 노를 쥐고 물을 저어요','한쪽만 저으면 배가 돌아요',14)}
@@ -521,19 +521,20 @@ for(let i=0;i<2;i++){const c=renderer.xr.getController(i),h={c,on:false,down:fal
 function aim(h){const o=h.c.getWorldPosition(V3()),d=V3(0,0,-1).transformDirection(h.c.matrixWorld);ray.set(o,d);ray.far=40;return o}
 const ms={mode:null,x:0,y:0,m:0};
 const mray=e=>{ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},camera);ray.far=100};
-cv.addEventListener('pointerdown',e=>{if(stage==='intro')return;audio();try{cv.setPointerCapture(e.pointerId)}catch{}mray(e);const ho=rayOar(9);if(ho){const id={o:ho,y:e.clientY,m:0,sum:0,dir:0};ptr.set(e.pointerId,id);takeOar(id,ho);ho.pos=0;ho.water=false;return}ms.x=e.clientX;ms.y=e.clientY;ms.m=0;ms.mode='look';
+cv.addEventListener('pointerdown',e=>{if(stage==='intro')return;audio();try{cv.setPointerCapture(e.pointerId)}catch{}mray(e);const ho=rayOar(9),os=ho?[ho]:stage==='free'&&rayProp()!==props[0]&&oars.every(o=>!o.by)&&(ray.intersectObject(deck)[0]||ray.intersectObject(crate,true)[0])?oars:null;if(os){const id={os,y:e.clientY,m:0,sum:0,dir:0};ptr.set(e.pointerId,id);for(const o of os){takeOar(id,o);o.pos=0;o.water=false}return} // 노 하나 = 한쪽만, 배 가운데 = 두 노 한 번에
+  ms.x=e.clientX;ms.y=e.clientY;ms.m=0;ms.mode='look';
   if(stage==='write'&&mine?.ph===2){const b=mine.o.localToWorld(V3(0,-.5,0)).project(camera),e2=mine.o.localToWorld(V3(.3,-.5,0)).project(camera),bx=(b.x+1)/2*innerWidth,by=(1-b.y)/2*innerHeight,w=Math.max(34,Math.abs(e2.x-b.x)*innerWidth/2);if(Math.abs(e.clientX-bx)<w&&e.clientY>by-14&&e.clientY<by+62){ms.mode='lift';ms.y0=e.clientY;pluck(nt(6),.06);return}}
   if(stage==='write'&&mine?.ph===0){const t=rayTool();if(t){take(t,'scr');aimTool();ms.mode='tool';return}}
   const o=rayProp();if(o&&useProp(o)){ms.mode=null;return}
   if(match.by==='scr'){aimTool();ms.mode='tool';return}
   const h=stage==='write'&&mine?.ph===0&&inkHit();if(h){if(brush.by!=='scr')take(brush,'scr');brush.anim=0;aimTool();ms.mode='ink';mine.stroke(h.uv.x,h.uv.y,0,false)}});
-const ptr=new Map();
-cv.addEventListener('pointermove',e=>{const q=ptr.get(e.pointerId);if(q){const dy=e.clientY-q.y,o=q.o;q.y=e.clientY;q.m+=Math.abs(dy);q.sum+=dy;if(!q.dir&&Math.abs(q.sum)>5){q.dir=o.dir=Math.sign(q.sum);o.pos=-q.dir*.5}if(q.dir){if(Math.abs(dy)>.4)o.water=dy*q.dir>0;o.pos=clamp(o.pos+dy/innerHeight*4.4,-.95,.95)}return} // 처음 끈 방향이 젓는 방향, 되돌릴 땐 노를 든다
+const ptr=new Map(),deck=boat.children.find(o=>o.isMesh);
+cv.addEventListener('pointermove',e=>{const q=ptr.get(e.pointerId);if(q){const dy=e.clientY-q.y;q.y=e.clientY;q.m+=Math.abs(dy);q.sum+=dy;if(!q.dir&&Math.abs(q.sum)>5){q.dir=Math.sign(q.sum);for(const o of q.os){o.dir=q.dir;o.pos=-q.dir*.5}}if(q.dir)for(const o of q.os){if(Math.abs(dy)>.4)o.water=dy*q.dir>0;o.pos=clamp(o.pos+dy/innerHeight*4.4,-.95,.95)}return} // 처음 끈 방향이 젓는 방향, 되돌릴 땐 노를 든다
   if(stage==='write'&&(brush.by==='scr'||match.by==='scr')&&ms.mode!=='look'){mray(e);aimTool()}
   if(ms.mode==='ink'){mray(e);const h=inkHit();if(h)mine.stroke(h.uv.x,h.uv.y,0,true);else if(mine)mine.last=null}
   else if(ms.mode==='lift'){if(mine){mine.lift=clamp((ms.y0-e.clientY)/innerHeight*1.5,-.04,.6);if(mine.lift>.5){ms.mode=null;release()}}}
   else if(ms.mode==='look'){easeP=0;const dx=e.clientX-ms.x,dy=e.clientY-ms.y;ms.m+=Math.abs(dx)+Math.abs(dy);look.yaw+=dx*.0034;look.pitch=clamp(look.pitch+dy*.0034,-1.1,1.4);ms.x=e.clientX;ms.y=e.clientY}});
-const pup=e=>{const q=ptr.get(e.pointerId);if(q){ptr.delete(e.pointerId);dropOar(q);if(q.m<8){q.o.auto=1.1;q.o.dir=1}return}if(ms.mode==='lift'&&mine){if(mine.lift>.1)release();else mine.lift=0}if(ms.mode==='look'&&ms.m<8&&e.type==='pointerup'){mray(e);poke()}ms.mode=null;if(mine)mine.last=null};cv.addEventListener('pointerup',pup);cv.addEventListener('pointercancel',pup);
+const pup=e=>{const q=ptr.get(e.pointerId);if(q){ptr.delete(e.pointerId);dropOar(q);if(q.m<8)for(const o of q.os){o.auto=1.1;o.dir=1}return}if(ms.mode==='lift'&&mine){if(mine.lift>.1)release();else mine.lift=0}if(ms.mode==='look'&&ms.m<8&&e.type==='pointerup'){mray(e);poke()}ms.mode=null;if(mine)mine.last=null};cv.addEventListener('pointerup',pup);cv.addEventListener('pointercancel',pup);
 
 /* ---------- 노 젓기 ---------- */
 const keys={};addEventListener('keydown',e=>{if(e.target.tagName!=='INPUT')keys[e.code]=1});addEventListener('keyup',e=>keys[e.code]=0);let rowT=0;
